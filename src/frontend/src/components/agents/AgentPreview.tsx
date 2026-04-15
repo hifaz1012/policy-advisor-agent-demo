@@ -481,7 +481,7 @@ export function AgentPreview({ agentDetails }: IAgentPreviewProps): ReactNode {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Terms of Use
+          Usage Terms
         </a>
       ),
     },

@@ -1,0 +1,78 @@
+azd env set AZURE_AI_AGENT_DEPLOYMENT_CAPACITY 100
+azd env set USE_AZURE_AI_SEARCH_SERVICE true
+azd env set AZURE_AI_AGENT_MODEL_FORMAT OpenAI
+azd env set AZURE_AI_AGENT_MODEL_NAME gpt-5.1
+azd env set AZURE_AI_AGENT_MODEL_VERSION 2025-11-13
+azd env set ENABLE_AZURE_MONITOR_TRACING true
+
+azd env set AZURE_AI_AGENT_NAME SG-POLICY-ADVISOR-AGENT
+azd env set AZURE_LOCATION eastus2
+
+azd auth login
+
+az login --use-device-code
+
+azd provision --preview
+
+
+
+
+
+
+--------------------------------------------------
+https://ca-api-4lxzkqx65pjdm.thankfulgrass-b91a749e.eastus2.azurecontainerapps.io/ 
+
+
+C:\Users\hifazhassan\workspace\ps-day-2026\get-started-with-ai-agents>azd up                                    
+
+Packaging services (azd package)
+
+  (✓) Done: Packaging service api_and_frontend
+  - No artifacts were found
+
+
+Provisioning Azure resources (azd provision)
+Provisioning Azure resources can take some time.
+
+Subscription: ME-MngEnvMCAP398887-hifazhassan-1 (3c941de1-cd33-4339-bf35-4dafb9f0aff6)
+Location: East US
+
+  You can view detailed progress in the Azure Portal:
+  https://portal.azure.com/#view/HubsExtension/DeploymentDetailsBlade/~/overview/id/%2Fsubscriptions%2F3c941de1-cd33-4339-bf35-4dafb9f0aff6%2Fproviders%2FMicrosoft.Resources%2Fdeployments%2Fagentdemo2026-1774349811
+
+  (✓) Done: Resource group: rg-agentdemo2026 (5.174s)
+  (✓) Done: Storage account: stfwebagdjorl66 (3.79s)
+  (✓) Done: Log Analytics workspace: log-fwebagdjorl66 (20.736s)
+  (✓) Done: Application Insights: appi-fwebagdjorl66 (300ms)
+  (✓) Done: Foundry: aoai-fwebagdjorl66 (23.681s)
+  (✓) Done: Azure AI Services Model Deployment: aoai-fwebagdjorl66/gpt-5.1 (3.042s)
+  (✓) Done: Azure AI Services Model Deployment: aoai-fwebagdjorl66/text-embedding-3-small (4.401s)
+  (✓) Done: Foundry project: aoai-fwebagdjorl66/proj-fwebagdjorl66 (10.886s)
+  (✓) Done: Search service: srch-fwebagdjorl66 (9m7.15s)
+  (✓) Done: Container Registry: crfwebagdjorl66 (23.435s)
+  (✓) Done: Container Apps Environment: containerapps-env-fwebagdjorl66 (37.03s)
+  (✓) Done: Container App: ca-api-fwebagdjorl66 (3m7.504s)
+
+Deploying services (azd deploy)
+
+  (✓) Done: Deploying service api_and_frontend
+  - Endpoint: https://ca-api-fwebagdjorl66.agreeablefield-2d53c05c.eastus.azurecontainerapps.io/ 
+
+💡 (Optional) To setup username and password for the web application, run '.\scripts\setup_credential.ps1'.
+
+SUCCESS: Your up workflow to provision and deploy to Azure completed in 17 minutes 46 seconds.
+
+
+{"item": {"query": "Tell me a joke about a robot"}},
+    {"item": {"query": "What are the best places to visit in Tokyo?"}}
+]
+
+What are the key features of Healthier SG transformation plan?
+
+what are 20 mins towns?
+
+https://ai.azure.com/resource/build/redteaming/6edbfc2d-2e10-4a05-8d04-bd373916b37e?wsid=/subscriptions/3c941de1-cd33-4339-bf35-4dafb9f0aff6/resourceGroups/test-agent/providers/Microsoft.CognitiveServices/accounts/agents-build2026-resource/projects/agents-build2026&tid=f79243ce-e61d-4d24-b491-0532f1cc8262#dataView
+
+https://ai.azure.com/resource/build/redteaming/2d7036b2-39b6-4d0e-a672-ea130a012838?wsid=/subscriptions/3c941de1-cd33-4339-bf35-4dafb9f0aff6/resourceGroups/test-agent/providers/Microsoft.CognitiveServices/accounts/agents-build2026-resource/projects/agents-build2026&tid=f79243ce-e61d-4d24-b491-0532f1cc8262#dataView
+
+19

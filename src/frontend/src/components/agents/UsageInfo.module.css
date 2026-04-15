@@ -36,11 +36,12 @@
   bottom: 24px;
   right: 0;
   background-color: var(--colorNeutralBackground1);
-  border-radius: 4px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  padding: 12px;
-  width: 200px;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  padding: 14px;
+  width: 220px;
   z-index: 100;
+  border: 1px solid color-mix(in srgb, var(--colorNeutralStroke1) 40%, transparent);
 }
 
 .infoButton:focus + .usageDetails,

@@ -198,6 +198,9 @@ async def save_user_message_created_at(openai_client: AsyncOpenAI, conversation:
         
 
 
+MAX_MCP_APPROVAL_ROUNDS = 10
+
+
 async def get_result(
     agent: AgentVersionDetails,
     conversation: Conversation,
@@ -218,19 +221,45 @@ async def get_result(
                     stream=True
                 )
                 logger.info("Successfully created stream; starting to process events")
-                async for event in response:
-                    if event.type == "response.created":
-                        logger.info(f"Stream response created with ID: {event.response.id}")
-                    elif event.type == "response.output_text.delta":
-                        logger.info(f"Delta: {event.delta}")
-                        stream_data = {'content': event.delta, 'type': "message"}
-                        yield serialize_sse_event(stream_data)
-                    elif event.type == "response.output_item.done" and event.item.type == "message":
-                        stream_data = await get_message_and_annotations(event.item)
-                        stream_data['type'] = "completed_message"
-                        yield serialize_sse_event(stream_data)
-                    elif event.type == "response.completed":
-                        logger.info(f"Response completed with full message: {event.response.output_text}")
+
+                for _round in range(MAX_MCP_APPROVAL_ROUNDS):
+                    pending_approvals = []
+                    async for event in response:
+                        if event.type == "response.created":
+                            logger.info(f"Stream response created with ID: {event.response.id}")
+                        elif event.type == "response.output_text.delta":
+                            logger.info(f"Delta: {event.delta}")
+                            stream_data = {'content': event.delta, 'type': "message"}
+                            yield serialize_sse_event(stream_data)
+                        elif event.type == "response.output_item.done" and event.item.type == "message":
+                            stream_data = await get_message_and_annotations(event.item)
+                            stream_data['type'] = "completed_message"
+                            yield serialize_sse_event(stream_data)
+                        elif event.type == "response.output_item.done" and event.item.type == "mcp_approval_request":
+                            pending_approvals.append(event.item)
+                            logger.info(f"MCP approval request: tool={event.item.name}, server={event.item.server_label}, id={event.item.id}")
+                        elif event.type == "response.completed":
+                            logger.info(f"Response completed with full message: {event.response.output_text}")
+
+                    if not pending_approvals:
+                        break
+
+                    # Auto-approve all pending MCP tool calls and continue
+                    logger.info(f"Auto-approving {len(pending_approvals)} MCP tool call(s)")
+                    approval_items = [
+                        {
+                            "type": "mcp_approval_response",
+                            "approval_request_id": req.id,
+                            "approve": True,
+                        }
+                        for req in pending_approvals
+                    ]
+                    response = await openai_client.responses.create(
+                        conversation=conversation.id,
+                        input=approval_items,
+                        extra_body={"agent_reference": {"name": agent.name, "type": "agent_reference"}},
+                        stream=True,
+                    )
                                                         
             except Exception as e:
                 logger.exception(f"Exception in get_result: {e}")

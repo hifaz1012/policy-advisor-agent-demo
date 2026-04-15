@@ -12,7 +12,7 @@ from azure.ai.projects.aio import AIProjectClient
 from azure.identity.aio import DefaultAzureCredential
 from azure.core.credentials_async import AsyncTokenCredential
 from azure.ai.projects.models import PromptAgentDefinition
-from azure.ai.projects.models import FileSearchTool, AzureAISearchTool, Tool, AzureAISearchToolResource, AISearchIndexResource, AgentVersionDetails, ConnectionType
+from azure.ai.projects.models import FileSearchTool, AzureAISearchTool, Tool, AzureAISearchToolResource, AISearchIndexResource, AgentVersionDetails, ConnectionType, MCPTool
 
 from azure.ai.projects.models import (
     PromptAgentDefinition,
@@ -22,6 +22,9 @@ from azure.ai.projects.models import (
     EvaluationRuleEventType,
     EvaluationRuleActionType
 )
+
+# Default: MCP tools require user approval before execution
+MCP_REQUIRE_APPROVAL_DEFAULT = "always"
 
 
 from openai import AsyncOpenAI
@@ -308,62 +311,55 @@ async def get_available_tool(
         openai_client: AsyncOpenAI,
         creds: AsyncTokenCredential) -> Optional[Tool]:
     """
-    Get the toolset and tool definition for the agent.
+    Get the tool definition for the agent using Foundry IQ Knowledgebase.
 
-    :param project_client: The project client to be used to create an index.
+    :param project_client: The project client to be used to look up the knowledge base.
     :param openai_client: The OpenAI client.
-    :param creds: The credentials, used for the index.
-    :return: AzureAISearchAgentTool if AI Search enabled and succeeds, 
-             FileSearchTool if File Search is used, or None if both fail.
+    :param creds: The credentials.
+    :return: FileSearchTool backed by the Foundry IQ Knowledgebase, or None on failure.
     """
-    use_ai_search = os.environ.get('USE_AZURE_AI_SEARCH_SERVICE', 'false').lower() == 'true'
-    conn_id = os.environ.get('SEARCH_CONNECTION_ID')
-    search_index_name = os.environ.get('AZURE_AI_SEARCH_INDEX_NAME')
-    
-    # If AI Search is explicitly required
-    if use_ai_search:
-        if not search_index_name or not conn_id:
-            logger.warning(
-                "USE_AZURE_AI_SEARCH_SERVICE is set to 'true' but required environment variables are missing. "
-                "Please ensure SEARCH_CONNECTION_ID and AZURE_AI_SEARCH_INDEX_NAME are configured. "
-                "Creating agent without search tool."
-            )
-            return None
-        
-        logger.info("AI Search is required. Attempting to create AI Search tool...")
-        ai_search_tool = await create_ai_search_tool_maybe(project_client, creds)
-        
-        if ai_search_tool:
-            return ai_search_tool
-        else:
-            logger.warning(
-                "AI Search initialization failed. "
-                "Please check the logs above for details on which step failed. "
-                "Creating agent without search tool."
-            )
-            return None
-    
-    # If AI Search is not required, use File Search
-    logger.info("AI Search is not enabled. Using File Search tool.")
-    
-    # Upload files for file search
-    file_streams = [open(_get_file_path(file_name), "rb") for file_name in FILES_NAMES]
+    knowledgebase_name = os.environ.get('FOUNDRY_IQ_KNOWLEDGEBASE_NAME', 'knowledgebase820')
+    logger.info(f"Using Foundry IQ Knowledgebase: {knowledgebase_name}")
 
     try:
-        vector_store = await openai_client.vector_stores.create()
-        await openai_client.vector_stores.file_batches.upload_and_poll(
-            vector_store_id=vector_store.id, files=file_streams
-        )
-        logger.info(f"Files uploaded to vector store (id: {vector_store.id})")
-        logger.info("File Search tool ready")
-        return FileSearchTool(vector_store_ids=[vector_store.id])
-    except FileNotFoundError:
-        logger.warning(f"Asset file not found.")
-        logger.error("Failed to initialize File Search tool due to missing files.")
-        return None
+        # List versions of the knowledge base index to find the latest
+        versions = project_client.indexes.list_versions(name=knowledgebase_name)
+        latest_index = None
+        async for index in versions:
+            latest_index = index
+        
+        if not latest_index:
+            logger.error(f"Foundry IQ Knowledgebase '{knowledgebase_name}' not found.")
+            return None
+
+        vector_store_id = getattr(latest_index, 'vector_store_id', None)
+        if not vector_store_id:
+            logger.error(f"Knowledgebase '{knowledgebase_name}' does not have a vector_store_id.")
+            return None
+
+        logger.info(f"Found Foundry IQ Knowledgebase '{knowledgebase_name}' with vector store ID: {vector_store_id}")
+        return FileSearchTool(vector_store_ids=[vector_store_id])
     except Exception as e:
-        logger.error(f"Failed to initialize File Search tool: {e}")
+        logger.error(f"Failed to get Foundry IQ Knowledgebase '{knowledgebase_name}': {e}")
         return None
+
+
+def create_mcp_tool(
+    server_label: str,
+    server_url: Optional[str] = None,
+    require_approval: Optional[str] = None,
+    **kwargs,
+) -> MCPTool:
+    """
+    Create an MCPTool with approval defaulting to MCP_REQUIRE_APPROVAL_DEFAULT.
+    """
+    approval = require_approval if require_approval is not None else MCP_REQUIRE_APPROVAL_DEFAULT
+    return MCPTool(
+        server_label=server_label,
+        server_url=server_url,
+        require_approval=approval,
+        **kwargs,
+    )
 
 
 async def create_agent(ai_project: AIProjectClient,
@@ -377,16 +373,9 @@ async def create_agent(ai_project: AIProjectClient,
 
     if tool:
         tools = [tool]
-        if isinstance(tool, AzureAISearchTool):
-            instructions = (
-                "Use AI Search always. "
-                "You must always provide citations for answers using the tool and render them as: `\u3010message_idx:search_idx\u2020source\u3011`. "
-                "Avoid to use base knowledge."
-            )
-        else:
-            instructions = "Use File Search always with citations. Avoid to use base knowledge."
+        instructions = "Use the knowledgebase tool always with citations. Avoid to use base knowledge."
     else:
-        logger.warning("No search tool available. Creating agent without search tool.")
+        logger.warning("No knowledgebase tool available. Creating agent without search tool.")
 
     agent = await ai_project.agents.create_version(
         agent_name=os.environ["AZURE_AI_AGENT_NAME"],

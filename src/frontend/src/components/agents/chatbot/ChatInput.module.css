@@ -1,11 +1,11 @@
 .chatInputContainer {
   background-color: var(--colorNeutralBackground3);
-  border-top: 1px solid var(--colorNeutralStroke1);
+  border-top: 1px solid color-mix(in srgb, var(--colorNeutralStroke1) 30%, transparent);
 }
 
 /* Customize the Fluent ChatInput container */
 .chatInputContainer > div {
-  padding: 12px;
+  padding: 12px 14px;
   border: none;
   background-color: var(--colorNeutralBackground3);
 }
@@ -22,4 +22,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.chatInputContainer :global(.fui-ChatInput__send-button):hover {
+  transform: scale(1.05);
+}
+
+.chatInputContainer :global(.fui-ChatInput__send-button):active {
+  transform: scale(0.95);
 }

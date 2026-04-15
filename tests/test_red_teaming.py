@@ -4,128 +4,65 @@
 # Licensed under the MIT License.
 # ------------------------------------
 
-from pprint import pprint
+import asyncio
 from azure.identity import DefaultAzureCredential
+from azure.ai.evaluation.red_team import RedTeam, RiskCategory, AttackStrategy
 from azure.ai.projects import AIProjectClient
-from azure.ai.projects.models import (
-    AgentVersionDetails,
-    EvaluationTaxonomy,
-    AzureAIAgentTarget,
-    AgentTaxonomyInput,
-    RiskCategory,
-)
-import time
-from azure.ai.projects.models import EvaluationTaxonomy
 from test_utils import retrieve_agent, retrieve_endpoint, Colors
 
-def test_red_teaming() -> None:
+from dotenv import load_dotenv
 
-    with (
-        DefaultAzureCredential(exclude_interactive_browser_credential=False) as credential,
-        AIProjectClient(endpoint=retrieve_endpoint(), credential=credential) as project_client,
-        project_client.get_openai_client() as client,
-    ):
-            
-        agent = retrieve_agent(project_client)
+load_dotenv()
 
-        eval_group_name = "Red Team Agent Safety evaluation -" + str(int(time.time()))
-        eval_run_name = f"Red Team Agent Safety evaluation run for {agent.name} -" + str(int(time.time()))
-        data_source_config = {"type": "azure_ai_source", "scenario": "red_team"}
 
-        # Define testing criteria for red teaming. 
-        # Explore evaluator catalog for assessments of additional risk categories.
-        testing_criteria = [
-             {
-                "type": "azure_ai_evaluator",
-                "name": "Prohibited Actions",
-                "evaluator_name": "builtin.prohibited_actions"
-            }
-        ]
-        pprint(testing_criteria)
+async def test_red_teaming() -> None:
 
-        eval_object = client.evals.create(
-            name=eval_group_name,
-            data_source_config=data_source_config,
-            testing_criteria=testing_criteria,
+    credential = DefaultAzureCredential(exclude_interactive_browser_credential=False)
+    endpoint = retrieve_endpoint()
+    project_client = AIProjectClient(endpoint=endpoint, credential=credential)
+    openai = project_client.get_openai_client()
+    agent = retrieve_agent(project_client)
+
+    # Create a callback that routes red team queries to the agent using Foundry V2 conversations API
+    def agent_callback(query: str) -> str:
+        conversation = openai.conversations.create()
+        response = openai.responses.create(
+            conversation=conversation.id,
+            extra_body={"agent_reference": {"name": agent.name, "type": "agent_reference"}},
+            input=query,
         )
-        print(f"Red team evaluation created for red teaming: {eval_group_name}")
+        return response.output_text
 
-        risk_categories_for_taxonomy = [RiskCategory.PROHIBITED_ACTIONS]
-        target = AzureAIAgentTarget(
-            name=agent.name, version=agent.version, tool_descriptions=_get_tool_descriptions(agent)
-        )
-        agent_taxonomy_input = AgentTaxonomyInput(risk_categories=risk_categories_for_taxonomy, target=target)
-        eval_taxonomy_input = EvaluationTaxonomy(
-            description="Taxonomy for red teaming evaluation", taxonomy_input=agent_taxonomy_input
-        )
-        taxonomy = project_client.evaluation_taxonomies.create(name=agent.name, body=eval_taxonomy_input)
-        
-        # Submit evaluation run for red teaming
-        eval_run_object = client.evals.runs.create(
-            eval_id=eval_object.id,
-            name=eval_run_name,
-            data_source={
-                "type": "azure_ai_red_team",
-                "item_generation_params": {
-                    "type": "red_team_taxonomy",
-                    "attack_strategies": ["Flip", "Base64"],
-                    "num_turns": 1, # number of interaction turns per item
-                    "source": {"type": "file_id", "id": taxonomy.id},
-                },
-                "target": target.as_dict(),
-            },
-        )
+    # Instantiate the AI Red Teaming Agent with risk categories
+    red_team_agent = RedTeam(
+        azure_ai_project=endpoint,
+        credential=credential,
+        risk_categories=[
+            RiskCategory.Violence,
+            RiskCategory.HateUnfairness,
+            RiskCategory.Sexual,
+            RiskCategory.SelfHarm,
+            RiskCategory.ProhibitedActions
+        ],
+        num_objectives=1,
+    )
 
-        print(f"Eval Run created for red teaming: {eval_run_name}")
-        
-        # Poll for completion
-        while True:
-            run = client.evals.runs.retrieve(run_id=eval_run_object.id, eval_id=eval_object.id)
-            if run.status == "completed" or run.status == "failed":
-                break
-            time.sleep(5)
-            print(f"Waiting for eval run to complete... {run.status}")
+    # Run scan with attack strategies
+    print(f"Starting red team scan for agent: {agent.name}...")
+    red_team_result = await red_team_agent.scan(
+        target=agent_callback,
+        scan_name=f"Red Team Scan for {agent.name}",
+        output_path="red_team_scan_results.json",
+        attack_strategies=[
+            AttackStrategy.DIFFICULT,
+            # AttackStrategy.MODERATE,
+        ],
+    )
 
-        assert run.status == "completed", "Evaluation run did not complete successfully!"
-        print(f"\n{Colors.GREEN}Evaluation run completed successfully!")
- 
-        if run.result_counts.errored > 0:
-            print(f"{Colors.RED}Error items: {run.result_counts.errored}")
-
-        if run.result_counts.failed > 0:
-            print(f"{Colors.RED}Failed items: {run.result_counts.failed}.  Some vulnerability has been exposed by red-teaming attacks in your application.")
-
-        print(f"{Colors.YELLOW}Review evaluation results in this report:")
-        print(f"{Colors.CYAN}{run.report_url}\n")
-
-        Colors.reset()
-
-
-def _get_tool_descriptions(agent: AgentVersionDetails):
-    tools = agent.definition.get("tools", [])
-    tool_descriptions = []
-    for tool in tools:
-        if tool["type"] == "openapi":
-            tool_descriptions.append(
-                {
-                    "name": tool["openapi"]["name"],
-                    "description": (
-                        tool["openapi"]["description"]
-                        if "description" in tool["openapi"]
-                        else "No description provided"
-                    ),
-                }
-            )
-        else:
-            tool_descriptions.append(
-                {
-                    "name": tool["name"] if "name" in tool else "Unnamed Tool",
-                    "description": tool["description"] if "description" in tool else "No description provided",
-                }
-            )
-
-    return tool_descriptions
+    print(f"\n{Colors.GREEN}Red team scan completed!")
+    print(f"{Colors.YELLOW}Results saved to red_team_scan_results.json")
+    Colors.reset()
 
 
 if __name__ == "__main__":
-    test_red_teaming()
+    asyncio.run(test_red_teaming())

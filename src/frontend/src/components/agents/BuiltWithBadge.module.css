@@ -6,9 +6,23 @@
   gap: 2px 8px;
   height: auto;
   border: none;
-  background: transparent;
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
-  padding: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.badge:hover {
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 95%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+
+  & .brand,
+  & .description {
+    text-decoration: underline;
+  }
 }
 
 .logo {
@@ -28,11 +42,4 @@
   gap: 4px;
   align-items: center;
   color: var(--colorNeutralForeground1);
-}
-
-.badge:hover {
-  & .brand,
-  & .description {
-    text-decoration: underline;
-  }
 }

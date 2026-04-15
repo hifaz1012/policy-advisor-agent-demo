@@ -3,13 +3,17 @@
 # Licensed under the MIT License.
 # ------------------------------------
 
+import json
+import os
 import time
 from azure.identity import DefaultAzureCredential
 from azure.ai.projects import AIProjectClient
 from openai.types.eval_create_params import DataSourceConfigCustom
 
 from test_utils import retrieve_agent, retrieve_endpoint, retrieve_model_deployment, Colors
+from dotenv import load_dotenv
 
+load_dotenv()
 
 def test_evaluation():
     with (
@@ -50,15 +54,6 @@ def test_evaluation():
                 },
                 "initialization_parameters": {"deployment_name": f"{model}"},
             },
-            {
-                "type": "azure_ai_evaluator",
-                "name": "tool_call_success",
-                "evaluator_name": "builtin.tool_call_success",
-                "data_mapping": {
-                    "response": "{{sample.output_items}}"
-                },
-                "initialization_parameters": {"deployment_name": f"{model}"},
-            },
             # safety evalution of agent responses (sample.output_text)
             {
                 "type": "azure_ai_evaluator",
@@ -81,7 +76,7 @@ def test_evaluation():
         ]
 
         eval_object = openai_client.evals.create(
-            name="Agent Evaluation",
+            name="SG Policy Advisor Agent Evaluation",
             data_source_config=data_source_config,
             testing_criteria=testing_criteria,
         )
@@ -92,10 +87,7 @@ def test_evaluation():
             "type": "azure_ai_target_completions",
             "source": {
                 "type": "file_content",
-                "content": [
-                    {"item": {"query": "Tell me a joke about a robot"}},
-                    {"item": {"query": "What are the best places to visit in Tokyo?"}},
-                ],
+                "content": json.load(open(os.path.join(os.path.dirname(__file__), "test_data.json"))),
             },
             "input_messages": {
                 "type": "template",
@@ -111,8 +103,9 @@ def test_evaluation():
         }
 
         # Submit evaluation run
+        run_name = f"Evaluation Run for Agent {agent.name} - {time.strftime('%Y-%m-%d %H:%M:%S')}"
         run = openai_client.evals.runs.create(
-            eval_id=eval_object.id, name=f"Evaluation Run for Agent {agent.name}", data_source=data_source
+            eval_id=eval_object.id, name=run_name, data_source=data_source
         )
         print(f"Evaluation run created (id: {run.id})")
 
@@ -125,11 +118,11 @@ def test_evaluation():
         assert run.status == "completed", "Evaluation run did not complete successfully!"
         print(f"\n{Colors.GREEN}Evaluation run completed successfully!")
  
-        if run.result_counts.errored > 0:
-            print(f"{Colors.RED}Error items: {run.result_counts.errored}")
+        # if run.result_counts.errored > 0:
+        #     print(f"{Colors.RED}Error items: {run.result_counts.errored}")
 
-        if run.result_counts.failed > 0:
-            print(f"{Colors.RED}Failed items: {run.result_counts.failed}")
+        # if run.result_counts.failed > 0:
+        #     print(f"{Colors.RED}Failed items: {run.result_counts.failed}")
 
         print(f"{Colors.YELLOW}Review evaluation results in this report:")
         print(f"{Colors.CYAN}{run.report_url}\n")

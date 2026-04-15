@@ -1,13 +1,19 @@
 .thinkBlock {
   margin: 12px 0;
-  border-radius: 6px;
-  background-color: rgba(0, 0, 0, 0.05);
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--colorNeutralForeground1) 4%, transparent);
   overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 40%, transparent);
 }
 
 .thinkSummary {
-  padding: 8px 12px;
+  padding: 10px 14px;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.thinkSummary:hover {
+  background-color: color-mix(in srgb, var(--colorNeutralForeground1) 6%, transparent);
 }
 
 .thinkSummary::-webkit-details-marker {
@@ -27,6 +33,6 @@
 }
 
 .thinkContent {
-  padding: 8px 12px 12px;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  padding: 10px 14px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--colorNeutralStroke2) 40%, transparent);
 }

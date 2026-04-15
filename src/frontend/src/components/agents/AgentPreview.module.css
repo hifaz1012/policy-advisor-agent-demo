@@ -8,6 +8,8 @@
   width: 100%;
   max-width: 100%;
   height: 100vh;
+
+  background: linear-gradient(180deg, var(--colorNeutralBackground1) 0%, var(--colorNeutralBackground2) 100%);
 }
 
 .topBar {
@@ -19,7 +21,13 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  padding: 16px 24px;
+  padding: 14px 28px;
+
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background-color: color-mix(in srgb, var(--colorNeutralBackground1) 85%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--colorNeutralStroke1) 40%, transparent);
+  z-index: 10;
 }
 
 .leftSection {
@@ -49,6 +57,12 @@
   flex-shrink: 0;
   width: 32px;
   height: 32px;
+  border-radius: 8px;
+  transition: transform 0.2s ease;
+}
+
+.agentIcon:hover {
+  transform: scale(1.05);
 }
 
 .agentIcon.newAgent {
@@ -61,6 +75,7 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 
 .agentName.newAgent {
@@ -72,7 +87,7 @@
 
   overflow: hidden;
   display: grid;
-  grid-template-columns: 1fr minmax(min(500px, 100%), 50%) 1fr;
+  grid-template-columns: 1fr minmax(min(520px, 100%), 52%) 1fr;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -80,7 +95,7 @@
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding-bottom: 12px;
+  padding-bottom: 16px;
 }
 
 .builtWithBadge {
@@ -147,10 +162,11 @@
 
 /* Legacy styles kept for compatibility */
 .emptyStateAgentIcon {
-  width: 64px;
-  height: 64px;
-  border-radius: 8px;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
   margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 .content > .agentName {
@@ -212,12 +228,24 @@
 .emptyChatContainer {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   align-items: center;
 
-  padding: 24px;
+  padding: 32px 24px;
 
   text-align: center;
+  animation: empty-state-enter 0.5s ease-out;
+}
+
+@keyframes empty-state-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .menuButton {
